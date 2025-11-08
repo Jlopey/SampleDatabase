@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Enrollment Portal (BCNF Demo)</title>
+<style>
+    body { font-family: Arial, sans-serif; background-color: #f0f4f8; color: #333; margin:0; padding:0; text-align:center; }
+    header { background-color:#004080; color:white; padding:1rem; }
+    h1,h2,h3 { margin:0.5rem 0; }
+    form { display:flex; flex-direction:column; max-width:300px; margin:1rem auto; gap:1rem; }
+    input,select,button { padding:0.5rem; border-radius:4px; border:1px solid #ccc; font-size:1rem; }
+    button { background-color:#004080; color:white; border:none; cursor:pointer; }
+    button:hover { background-color:#0059b3; }
+    .message { margin-top:1rem; color:red; font-weight:bold; }
+    .dashboard-section { margin:2rem auto; max-width:600px; }
+    table { border-collapse: collapse; margin:auto; width:90%; }
+    th,td { border:1px solid #ccc; padding:0.5rem; }
+    th { background-color:#004080; color:white; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>Student Enrollment Portal (BCNF Demo)</h1>
+</header>
+
+<main>
+<section id="loginSection">
+<h2>Student Login</h2>
+<form id="loginForm">
+<label for="studentId">Student ID:</label>
+<input type="text" id="studentId" placeholder="Enter your ID" required>
+<button type="submit">Submit</button>
+</form>
+<div id="loginMessage" class="message"></div>
+</section>
+
+<section id="dashboardSection" style="display:none;">
+<h2>Welcome, <span id="studentName"></span></h2>
+<p>Program: <span id="studentProgram"></span></p>
+
+<div id="enrollmentSection">
+<label for="courseSelect">Select Course to Enroll:</label>
+<select id="courseSelect"><option value="">--Select Course--</option></select>
+<button id="enrollButton">Enroll</button>
+<button id="backButton">Back / Another Student</button>
+<button id="finishButton">Finish & Show Enrollments</button>
+</div>
+
+<div id="confirmation" style="margin-top:1rem;"></div>
+<div id="allEnrollments" style="margin-top:2rem;"></div>
+</section>
+</main>
+
+<script>
+// BCNF-Compliant Dummy Data
+const programs = {
+    "PR001": { name:"Information Technology", level:"Bachelor", totalCredits:120 },
+    "PR002": { name:"Science", level:"Bachelor", totalCredits:120 }
+};
+
+const students = {
+    "ST001": { name:"Amber Russo", programId:"PR001" },
+    "ST002": { name:"Peter Parker", programId:"PR002" }
+};
+
+const courses = {
+    "CO001": { name:"Database Systems", credits:3 },
+    "CO002": { name:"Accounting I", credits:3 },
+    "CO003": { name:"Programming Concepts", credits:3 }
+};
+
+const semesters = {
+    "SE001": { name:"Semester 1 2025", start:"2025-01-15", end:"2025-05-15" }
+};
+
+// Enrollment storage (studentId -> array of courseIds)
+const enrolledCourses = {};
+
+// Login handler
+document.getElementById("loginForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    const id = document.getElementById("studentId").value.trim().toUpperCase();
+    const loginMessage = document.getElementById("loginMessage");
+    const dashboard = document.getElementById("dashboardSection");
+    const loginSection = document.getElementById("loginSection");
+
+    if(students[id]){
+        loginSection.style.display = "none";
+        dashboard.style.display = "block";
+        document.getElementById("studentName").innerText = students[id].name;
+        document.getElementById("studentProgram").innerText = programs[students[id].programId].name;
+
+        const courseSelect = document.getElementById("courseSelect");
+        courseSelect.innerHTML = '<option value="">--Select Course--</option>';
+        for(let cid in courses){
+            const option = document.createElement("option");
+            option.value = cid;
+            option.text = `${courses[cid].name} (${courses[cid].credits} credits)`;
+            courseSelect.appendChild(option);
+        }
+
+        if(!enrolledCourses[id]) enrolledCourses[id] = [];
+        document.getElementById("confirmation").innerHTML = "";
+        document.getElementById("allEnrollments").innerHTML = "";
+        loginMessage.innerText = "";
+    } else {
+        loginMessage.innerText = "Invalid Student ID!";
+    }
+});
+
+// Enrollment handler
+document.getElementById("enrollButton").addEventListener("click", function(){
+    const studentId = document.getElementById("studentId").value.trim().toUpperCase();
+    const courseId = document.getElementById("courseSelect").value;
+    const confirmation = document.getElementById("confirmation");
+
+    if(courseId){
+        if(!enrolledCourses[studentId].includes(courseId)){
+            enrolledCourses[studentId].push(courseId);
+            confirmation.innerHTML = `<p style="color:green;">
+                Enrolled in <strong>${courses[courseId].name}</strong>.
+            </p>`;
+        } else {
+            confirmation.innerHTML = `<p style="color:red;">Already enrolled in <strong>${courses[courseId].name}</strong>.</p>`;
+        }
+    } else {
+        confirmation.innerHTML = `<p style="color:red;">Please select a course.</p>`;
+    }
+});
+
+// Back / Another student
+document.getElementById("backButton").addEventListener("click", function(){
+    document.getElementById("loginSection").style.display = "block";
+    document.getElementById("dashboardSection").style.display = "none";
+    document.getElementById("loginForm").reset();
+});
+
+// Finish and show all enrollments (atomic, one row per course)
+document.getElementById("finishButton").addEventListener("click", function(){
+    const display = document.getElementById("allEnrollments");
+    display.innerHTML = "<h3>All Enrollments</h3>";
+    let html = "<table><tr><th>Student ID</th><th>Name</th><th>Program</th><th>Course Enrolled</th></tr>";
+
+    for(let sid in enrolledCourses){
+        if(enrolledCourses[sid].length === 0){
+            html += `<tr>
+                        <td>${sid}</td>
+                        <td>${students[sid].name}</td>
+                        <td>${programs[students[sid].programId].name}</td>
+                        <td>-</td>
+                    </tr>`;
+        } else {
+            enrolledCourses[sid].forEach(cid => {
+                html += `<tr>
+                            <td>${sid}</td>
+                            <td>${students[sid].name}</td>
+                            <td>${programs[students[sid].programId].name}</td>
+                            <td>${courses[cid].name}</td>
+                        </tr>`;
+            });
+        }
+    }
+
+    html += "</table>";
+    display.innerHTML = html;
+});
+</script>
+
+</body>
+</html>
